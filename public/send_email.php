@@ -13,29 +13,18 @@ $userId = current_user_id();
 $invoiceId = (int) ($_GET['invoice_id'] ?? 0);
 $invoiceValues = $invoiceId ? $invoice->getInvoice($invoiceId, $userId) : null;
 
-include __DIR__ . '/../inc/header.php';
-?>
-<title>Send invoice &middot; Invoice System</title>
-<?php include __DIR__ . '/../inc/container.php'; ?>
-<div class="container" style="padding-top:20px;">
-<?php
-if (! $invoiceValues) {
-    http_response_code(404);
-    echo '<div class="alert alert-warning">Invoice not found.</div>';
-} elseif (! MAIL_ENABLED) {
-    ?>
-    <div class="alert alert-info">
-        <p><b>Email sending is disabled in this demo.</b> Here is what would have been sent:</p>
-        <p>
-            <b>To:</b> <?php echo e($invoiceValues['email']); ?><br>
-            <b>Subject:</b> Invoice #<?php echo (int) $invoiceValues['order_id']; ?> &mdash; <?php echo e($invoiceValues['status']); ?>
-        </p>
-        <p>Hi <?php echo e($invoiceValues['order_receiver_name']); ?>, your invoice #<?php echo (int) $invoiceValues['order_id']; ?> for
-        <?php echo e($invoiceValues['order_total_after_tax']); ?> is currently marked as <?php echo e($invoiceValues['status']); ?>.
-        A PDF copy is attached to the real email when this app runs with SMTP configured.</p>
-    </div>
-    <?php
-} else {
+$number = $invoiceValues ? 'INV-' . str_pad((string) $invoiceValues['order_id'], 4, '0', STR_PAD_LEFT) : '';
+$subject = $invoiceValues ? sprintf('Invoice %s from %s', $number, $_SESSION['user_name'] ?? 'Invoice System') : '';
+$bodyText = $invoiceValues
+    ? sprintf("Hi %s,\n\nInvoice %s for $%s is currently %s. The PDF is attached.\n\nThank you,\n%s",
+        $invoiceValues['order_receiver_name'], $number, number_format((float) $invoiceValues['order_total_after_tax'], 2),
+        strtolower($invoiceValues['status']), $_SESSION['user_name'] ?? '')
+    : '';
+
+$result = null;
+
+if ($invoiceValues && MAIL_ENABLED && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
     $mail = new PHPMailer(true);
     try {
         $mail->isSMTP();
@@ -45,22 +34,57 @@ if (! $invoiceValues) {
         $mail->Host = SMTP_HOST ?: 'smtp.gmail.com';
         $mail->Username = SMTP_USERNAME;
         $mail->Password = SMTP_PASSWORD;
-
-        $mail->setFrom($mail->Username, 'Invoice System');
+        $mail->setFrom($mail->Username, $_SESSION['user_name'] ?? 'Invoice System');
         $mail->addAddress($invoiceValues['email'], $invoiceValues['order_receiver_name']);
-
-        $mail->isHTML(true);
-        $mail->Subject = 'Invoice #' . $invoiceValues['order_id'] . ' — ' . $invoiceValues['status'];
-        $mail->Body = '<p>Hi ' . e($invoiceValues['order_receiver_name']) . ',</p>'
-            . '<p>Invoice #' . (int) $invoiceValues['order_id'] . ' is currently <b>' . e($invoiceValues['status']) . '</b>.</p>';
-
+        $mail->Subject = $subject;
+        $mail->Body = $bodyText;
         $mail->send();
-        echo '<div class="alert alert-success">Email sent.</div>';
+        $result = ['ok' => true, 'message' => 'Sent to ' . $invoiceValues['email'] . '.'];
     } catch (MailException $e) {
-        echo '<div class="alert alert-danger">Could not send the email: ' . e($mail->ErrorInfo) . '</div>';
+        $result = ['ok' => false, 'message' => 'Could not send: ' . $mail->ErrorInfo];
     }
 }
+
+include __DIR__ . '/../inc/header.php';
 ?>
-<p><a href="invoice_list.php">&larr; Back to invoices</a></p>
-</div>
+<title>Send invoice · Invoice System</title>
+<?php include __DIR__ . '/../inc/container.php'; ?>
+<main class="page notice">
+    <?php if (! $invoiceValues) { ?>
+        <div class="alert error">That invoice doesn't exist or belongs to another account.</div>
+        <a class="btn" href="invoice_list.php">Back to invoices</a>
+    <?php } else { ?>
+        <div class="page-head">
+            <div>
+                <h1>Send <?php echo e($number); ?></h1>
+                <p>Emails the customer a copy of the invoice as PDF.</p>
+            </div>
+        </div>
+
+        <div class="sheet">
+            <?php if ($result) { ?>
+                <div class="alert <?php echo $result['ok'] ? 'info' : 'error'; ?>"><?php echo e($result['message']); ?></div>
+            <?php } elseif (! MAIL_ENABLED) { ?>
+                <div class="alert info">Sending is switched off on this public demo, so nothing leaves the server. This is the message that would go out:</div>
+            <?php } ?>
+
+            <dl>
+                <dt>To</dt><dd><?php echo e($invoiceValues['order_receiver_name']); ?> &lt;<?php echo e($invoiceValues['email']); ?>&gt;</dd>
+                <dt>Subject</dt><dd><?php echo e($subject); ?></dd>
+                <dt>Attachment</dt><dd><a href="print_invoice.php?invoice_id=<?php echo (int) $invoiceValues['order_id']; ?>" target="_blank"><?php echo e(strtolower($number)); ?>.pdf</a></dd>
+                <dt>Message</dt><dd style="white-space:pre-line"><?php echo e($bodyText); ?></dd>
+            </dl>
+
+            <div style="display:flex;gap:10px;margin-top:22px">
+                <?php if (MAIL_ENABLED && ! $result) { ?>
+                    <form method="post" action="">
+                        <?php echo csrf_field(); ?>
+                        <button type="submit" class="btn btn-primary">Send email</button>
+                    </form>
+                <?php } ?>
+                <a class="btn" href="invoice_list.php">Back to invoices</a>
+            </div>
+        </div>
+    <?php } ?>
+</main>
 <?php include __DIR__ . '/../inc/footer.php'; ?>

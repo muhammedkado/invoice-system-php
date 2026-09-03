@@ -1,7 +1,23 @@
 </head>
 <body>
-    <div class="container-fluid" style="background:#222;padding:8px 20px;color:#ccc;font-size:13px;">
-        This is a public live demo &mdash; data resets every night.
-        <a href="https://github.com/muhammedkado/invoice-system-php" target="_blank" rel="noopener" style="color:#5bc0de;">View source on GitHub</a>
+<?php if (! empty($_SESSION['user_id'])) {
+    $current = basename($_SERVER['SCRIPT_NAME']);
+    $isList = in_array($current, ['invoice_list.php', 'edit_invoice.php', 'send_email.php'], true);
+?>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="invoice_list.php"><span class="brand-mark">IN</span>Invoice System</a>
+        <nav class="nav" aria-label="Main">
+            <a href="invoice_list.php" class="<?php echo $isList ? 'is-active' : ''; ?>">Invoices</a>
+            <a href="create_invoice.php" class="<?php echo $current === 'create_invoice.php' ? 'is-active' : ''; ?>">New invoice</a>
+        </nav>
+        <div class="topbar-user">
+            <span class="name"><?php echo e($_SESSION['user_name'] ?? ''); ?></span>
+            <form action="logout.php" method="post">
+                <?php echo csrf_field(); ?>
+                <button type="submit" class="btn btn-quiet btn-sm">Sign out</button>
+            </form>
+        </div>
     </div>
-    <div class="container" style="min-height:500px;">
+</header>
+<?php } ?>

@@ -8,53 +8,108 @@ use App\Invoice;
 $invoice = new Invoice();
 $invoiceList = $invoice->getInvoiceList(current_user_id());
 
+$totals = ['Outstanding' => 0.0, 'Paid' => 0.0, 'Late' => 0.0];
+$counts = ['Outstanding' => 0, 'Paid' => 0, 'Late' => 0];
+foreach ($invoiceList as $row) {
+    $status = $row['status'];
+    if (isset($totals[$status])) {
+        $totals[$status] += (float) $row['order_total_after_tax'];
+        $counts[$status]++;
+    }
+}
+
+function money(float|string|null $value): string
+{
+    return '$' . number_format((float) $value, 2);
+}
+
 include __DIR__ . '/../inc/header.php';
 ?>
-<title>Invoices &middot; Invoice System</title>
+<title>Invoices · Invoice System</title>
 <?php include __DIR__ . '/../inc/container.php'; ?>
-<div class="container">
-	<h2 class="title">Invoice System</h2>
-	<?php include __DIR__ . '/../inc/menu.php'; ?>
-	<table id="data-table" class="table table-condensed table-striped">
-		<thead>
-			<tr>
-				<th>Invoice No.</th>
-				<th>Create Date</th>
-				<th>Customer Name</th>
-				<th>Invoice Total</th>
-				<th>Invoice Status</th>
-				<th>Send via Email</th>
-				<th>Print</th>
-				<th>Edit</th>
-				<th>Delete</th>
-			</tr>
-		</thead>
-		<tbody>
-		<?php if (! $invoiceList) { ?>
-			<tr><td colspan="9" class="text-muted">No invoices yet &mdash; <a href="create_invoice.php">create one</a>.</td></tr>
-		<?php } ?>
-		<?php foreach ($invoiceList as $invoiceDetails) {
-			$invoiceDate = date('d/M/Y, H:i:s', strtotime($invoiceDetails['order_date']));
-		?>
-			<tr>
-				<td><?php echo (int) $invoiceDetails['order_id']; ?></td>
-				<td><?php echo e($invoiceDate); ?></td>
-				<td><?php echo e($invoiceDetails['order_receiver_name']); ?></td>
-				<td><?php echo e($invoiceDetails['order_total_after_tax']); ?></td>
-				<td><?php echo e($invoiceDetails['status']); ?></td>
-				<td><a href="send_email.php?invoice_id=<?php echo (int) $invoiceDetails['order_id']; ?>" target="_blank" title="Send invoice"><span class="glyphicon glyphicon-send"></span></a></td>
-				<td><a href="print_invoice.php?invoice_id=<?php echo (int) $invoiceDetails['order_id']; ?>" target="_blank" title="Print invoice"><span class="glyphicon glyphicon-print"></span></a></td>
-				<td><a href="edit_invoice.php?update_id=<?php echo (int) $invoiceDetails['order_id']; ?>" title="Edit invoice"><span class="glyphicon glyphicon-edit"></span></a></td>
-				<td>
-					<form action="delete_invoice.php" method="post" onsubmit="return confirm('Delete this invoice?');" style="display:inline;">
-						<?php echo csrf_field(); ?>
-						<input type="hidden" name="invoice_id" value="<?php echo (int) $invoiceDetails['order_id']; ?>">
-						<button type="submit" class="btn btn-link" style="padding:0;border:0;" title="Delete invoice"><span class="glyphicon glyphicon-remove"></span></button>
-					</form>
-				</td>
-			</tr>
-		<?php } ?>
-		</tbody>
-	</table>
-</div>
+<main class="page">
+    <div class="page-head">
+        <div>
+            <h1>Invoices</h1>
+            <p><?php echo count($invoiceList); ?> invoice<?php echo count($invoiceList) === 1 ? '' : 's'; ?> for <?php echo e($_SESSION['user_name'] ?? ''); ?></p>
+        </div>
+        <a href="create_invoice.php" class="btn btn-primary">New invoice</a>
+    </div>
+
+    <section class="summary" aria-label="Totals by status">
+        <div>
+            <span class="label">Outstanding</span>
+            <span class="figure"><?php echo money($totals['Outstanding']); ?><small><?php echo $counts['Outstanding']; ?> open</small></span>
+        </div>
+        <div>
+            <span class="label">Late</span>
+            <span class="figure" style="color:var(--red)"><?php echo money($totals['Late']); ?><small><?php echo $counts['Late']; ?> overdue</small></span>
+        </div>
+        <div>
+            <span class="label">Paid</span>
+            <span class="figure" style="color:var(--green-ink)"><?php echo money($totals['Paid']); ?><small><?php echo $counts['Paid']; ?> settled</small></span>
+        </div>
+    </section>
+
+    <div class="ledger-wrap">
+        <?php if (! $invoiceList) { ?>
+            <div class="empty">
+                <p>No invoices yet.</p>
+                <a href="create_invoice.php" class="btn btn-primary">Create your first invoice</a>
+            </div>
+        <?php } else { ?>
+        <table class="ledger">
+            <thead>
+                <tr>
+                    <th>Invoice</th>
+                    <th>Customer</th>
+                    <th>Billed</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                    <th class="num">Total</th>
+                    <th><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($invoiceList as $row) {
+                $id = (int) $row['order_id'];
+                $statusClass = strtolower($row['status']);
+            ?>
+                <tr>
+                    <td class="invoice-no">INV-<?php echo str_pad((string) $id, 4, '0', STR_PAD_LEFT); ?></td>
+                    <td>
+                        <div class="customer"><?php echo e($row['order_receiver_name']); ?></div>
+                        <div class="muted"><?php echo e($row['email']); ?></div>
+                    </td>
+                    <td class="muted"><?php echo e(date('j M Y', strtotime($row['billing_Date']))); ?></td>
+                    <td class="muted"><?php echo e(date('j M Y', strtotime($row['due_date']))); ?></td>
+                    <td><span class="pill <?php echo e($statusClass); ?>"><?php echo e($row['status']); ?></span></td>
+                    <td class="num"><?php echo money($row['order_total_after_tax']); ?></td>
+                    <td>
+                        <div class="actions">
+                            <a class="icon-btn" href="print_invoice.php?invoice_id=<?php echo $id; ?>" target="_blank" title="Open PDF" aria-label="Open PDF">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h2"/></svg>
+                            </a>
+                            <a class="icon-btn" href="send_email.php?invoice_id=<?php echo $id; ?>" title="Send by email" aria-label="Send by email">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+                            </a>
+                            <a class="icon-btn" href="edit_invoice.php?update_id=<?php echo $id; ?>" title="Edit" aria-label="Edit">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                            </a>
+                            <form action="delete_invoice.php" method="post" onsubmit="return confirm('Delete invoice INV-<?php echo str_pad((string) $id, 4, '0', STR_PAD_LEFT); ?>? This cannot be undone.');">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="invoice_id" value="<?php echo $id; ?>">
+                                <button type="submit" class="icon-btn danger" title="Delete" aria-label="Delete">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            <?php } ?>
+            </tbody>
+        </table>
+        <?php } ?>
+    </div>
+</main>
 <?php include __DIR__ . '/../inc/footer.php'; ?>

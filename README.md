@@ -1,6 +1,6 @@
 # Invoice System
 
-A small PHP invoice manager: create invoices with line items, track payment status (Outstanding / Paid / Late), print them as a PDF, and email them to the customer.
+A small PHP invoice manager: create invoices with line items and live totals, track payment status (Outstanding / Paid / Late), print them as a PDF, and email them to the customer.
 
 ## Live demo
 
@@ -17,7 +17,7 @@ Data resets every night at 03:00 UTC (`deploy/reseed.sh`) — feel free to creat
 
 - Plain PHP 8.1+ (no framework), PDO/MySQL with prepared statements throughout
 - [TCPDF](https://github.com/tecnickcom/TCPDF) for PDF generation, [PHPMailer](https://github.com/PHPMailer/PHPMailer) for email — both pulled in via Composer, not vendored
-- Bootstrap 3 / jQuery (CDN) for the UI
+- Hand-written CSS and vanilla JavaScript for the UI (no framework, no jQuery); Fraunces + Public Sans from Google Fonts
 
 ## Local setup
 

@@ -28,38 +28,39 @@ if (! empty($_POST['email']) && ! empty($_POST['pwd'])) {
         exit;
     }
 
-    $loginError = 'Invalid email or password.';
+    $loginError = 'That email and password don\'t match. Try the demo account below.';
 }
 
 include __DIR__ . '/../inc/header.php';
 ?>
-<title>Sign in &middot; Invoice System</title>
+<title>Sign in · Invoice System</title>
 <?php include __DIR__ . '/../inc/container.php'; ?>
-<div class="row">
-	<div class="demo-heading">
-		<h2>Invoice System</h2>
-	</div>
-	<div class="login-form">
-		<h4>Sign in</h4>
-		<form method="post" action="">
-			<?php echo csrf_field(); ?>
-			<div class="form-group">
-			<?php if ($loginError) { ?>
-				<div class="alert alert-warning"><?php echo e($loginError); ?></div>
-			<?php } ?>
-			</div>
-			<div class="form-group">
-				<input name="email" id="email" type="email" class="form-control" placeholder="Email address" autofocus required>
-			</div>
-			<div class="form-group">
-				<input type="password" class="form-control" name="pwd" placeholder="Password" required>
-			</div>
-			<div class="form-group">
-				<button type="submit" class="btn btn-info">Sign in</button>
-			</div>
-		</form>
-		<br>
-		<p><b>Demo account</b> &mdash; Email: <code>demo@invoice.mkado.dev</code> &middot; Password: <code>demo1234</code></p>
-	</div>
-</div>
+<main class="login">
+    <div class="sheet">
+        <a class="brand" href="index.php"><span class="brand-mark">IN</span>Invoice System</a>
+        <h1>Sign in</h1>
+        <p class="lead">Create, print and track invoices.</p>
+
+        <?php if ($loginError) { ?>
+            <div class="alert error" role="alert"><?php echo e($loginError); ?></div>
+        <?php } ?>
+
+        <form method="post" action="">
+            <?php echo csrf_field(); ?>
+            <div class="field">
+                <label for="email">Email</label>
+                <input name="email" id="email" type="email" value="<?php echo e($_POST['email'] ?? 'demo@invoice.mkado.dev'); ?>" autocomplete="username" required autofocus>
+            </div>
+            <div class="field">
+                <label for="pwd">Password</label>
+                <input type="password" name="pwd" id="pwd" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+        </form>
+
+        <p class="callout" style="margin:20px 0 0">
+            Demo account: <code>demo@invoice.mkado.dev</code> with password <code>demo1234</code>. Everything you change is reset overnight.
+        </p>
+    </div>
+</main>
 <?php include __DIR__ . '/../inc/footer.php'; ?>
