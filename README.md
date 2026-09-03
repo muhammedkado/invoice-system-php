@@ -1,84 +1,74 @@
-# PHP Invoice System
+# Invoice System
 
-A complete web-based invoice management system built with PHP and MySQL that allows users to create, manage and track invoices.
+A small PHP invoice manager: create invoices with line items, track payment status (Outstanding / Paid / Late), print them as a PDF, and email them to the customer.
 
-## Features
+## Live demo
 
-- User authentication system
-- Create and manage invoices
-- Add multiple items to invoices 
-- Calculate subtotals, tax and final amounts automatically
-- Track payment status (Outstanding, Paid, Late)
-- Email invoices directly to customers
-- Print invoices as PDF
-- Edit and delete existing invoices
-- Responsive design that works on desktop and mobile
+**https://invoice.mkado.dev**
 
-## Technologies Used
+| | |
+|---|---|
+| Email | `demo@invoice.mkado.dev` |
+| Password | `demo1234` |
 
-- PHP 8.2
-- MySQL/MariaDB 10.4
-- JavaScript/jQuery
-- Bootstrap 3.3.5
-- HTML5/CSS3
-- TCPDF Library (for PDF generation)
-- PHPMailer (for sending emails)
+Data resets every night at 03:00 UTC (`deploy/reseed.sh`) — feel free to create, edit, print and delete invoices. Outbound email is disabled on the public demo; sending an invoice shows what *would* have been sent instead of actually sending it.
 
-## Core Components
+## Tech stack
 
-- User Management
-  - Login/logout functionality
-  - Session handling
-  - Access control
+- Plain PHP 8.1+ (no framework), PDO/MySQL with prepared statements throughout
+- [TCPDF](https://github.com/tecnickcom/TCPDF) for PDF generation, [PHPMailer](https://github.com/PHPMailer/PHPMailer) for email — both pulled in via Composer, not vendored
+- Bootstrap 3 / jQuery (CDN) for the UI
 
-- Invoice Management 
-  - Create new invoices
-  - Add multiple line items
-  - Calculate totals and taxes
-  - Track payment status
-  - Edit and delete invoices
+## Local setup
 
-- PDF Generation
-  - Convert invoices to PDF format
-  - Professional invoice layout
-  - Print or download options
-
-- Email System
-  - Send invoices via email
-  - HTML email templates
-  - SMTP integration
-
-## Database Structure
-
-- `invoice_user` - Stores user account information
-- `invoice_order` - Stores invoice header information
-- `invoice_order_item` - Stores invoice line items
-
-## Code Organization
-
-```
-├── css/                # Stylesheet files
-├── js/                 # JavaScript files
-├── database/          # SQL database files
-├── inc/               # Include files
-├── PHPMailer/         # Email library
-├── TCPDF/             # PDF library
-├── *.php              # PHP source files
+```sh
+git clone https://github.com/muhammedkado/invoice-system-php.git
+cd invoice-system-php
+composer install
+cp config.example.php config.php   # fill in your local DB credentials
 ```
 
-## Key Files
+Create the database and load the schema + demo data:
 
-- `Invoice.php` - Main invoice management class
-- `create_invoice.php` - Create new invoices
-- `edit_invoice.php` - Edit existing invoices
-- `invoice_list.php` - List all invoices
-- `print_invoice.php` - Generate PDF invoices
-- `sendEmail.php` - Email invoice functionality
+```sh
+mysql -u root -e "CREATE DATABASE invoice_system"
+mysql -u root invoice_system < database/schema.sql
+mysql -u root invoice_system < database/seed.sql   # optional demo data, password: demo1234
+```
 
-## Author 
+Run it (the webroot is `public/`, not the repo root):
 
-- Muhammed Kado
+```sh
+php -S localhost:8000 -t public
+```
+
+## Project structure
+
+```
+public/       webroot — only these files are ever served over HTTP
+src/          Invoice.php (PDO, prepared statements) + bootstrap.php (config, session, CSRF)
+inc/          shared header/footer/menu includes (outside the webroot)
+database/     schema.sql + seed.sql
+deploy/       nginx vhost, PHP-FPM pool, deploy + nightly reseed scripts
+config.example.php   copy to config.php for local dev (gitignored)
+```
+
+`src/`, `inc/`, `database/`, `vendor/` and `config.php` all live outside `public/`, so none of them are reachable over HTTP — no nginx deny rules needed for that.
+
+## Security notes
+
+This app was originally a set of top-level scripts with string-concatenated SQL queries and an unauthenticated delete endpoint. Before deploying it publicly it was rebuilt with:
+
+- **Prepared statements everywhere** (PDO) — no query is built by concatenating request input
+- **Every invoice query scoped to the logged-in user's `user_id`**, both in the `WHERE` clause and re-checked in PHP, so one account can never read, edit or delete another account's invoices
+- **Hashed passwords** (`password_hash`/`password_verify`) instead of plaintext
+- **CSRF tokens** on every state-changing form (login, create, edit, delete, logout)
+- **Delete is POST-only** and requires a valid session + CSRF token (previously a bare `?delete=<id>` GET link)
+- **Escaped output** (`htmlspecialchars`) everywhere invoice data is rendered
+- A restructured `public/` webroot so the PDF library, mailer, database dumps and config are not web-accessible, instead of relying on `.htaccess`/nginx deny rules
+
+If you're running an older clone of this repo: an earlier commit shipped a real Gmail app password inside `sendEmail.php`. That credential has been revoked — if you have your own copy of this repo with real SMTP credentials in history, rotate them too.
 
 ## License
 
-This project is open source and available under the [MIT License](LICENSE).
+MIT — see [LICENSE](LICENSE).
