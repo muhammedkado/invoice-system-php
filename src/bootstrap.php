@@ -22,6 +22,12 @@ if (is_file($configFile)) {
     }
 }
 
+// The single seeded demo account (database/seed.sql); used by public/demo.php.
+if (! defined('DEMO_EMAIL')) {
+    define('DEMO_EMAIL', getenv('DEMO_EMAIL') ?: 'demo@invoice.mkado.dev');
+    define('DEMO_PASSWORD', getenv('DEMO_PASSWORD') ?: 'demo1234');
+}
+
 session_name('invoice_session');
 session_start();
 

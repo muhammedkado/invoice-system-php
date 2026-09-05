@@ -44,6 +44,12 @@ class Invoice
         return $user;
     }
 
+    /** Cheap round-trip used by public/health.php. Throws if the database is unreachable. */
+    public function ping(): void
+    {
+        $this->db->query('SELECT 1');
+    }
+
     public function getInvoiceList(int $userId): array
     {
         $stmt = $this->db->prepare('SELECT * FROM invoice_order WHERE user_id = :uid ORDER BY order_date DESC');
