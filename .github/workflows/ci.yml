@@ -1,0 +1,23 @@
+# Syntax + dependency check on every push (plain PHP, no framework). No deploy
+# from CI: the demo server pulls nothing from GitHub.
+name: ci
+
+on:
+  push:
+    branches: [main, master, demo-deploy]
+  pull_request:
+
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, gd
+          coverage: none
+      - run: composer validate --strict --no-check-publish
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Syntax check (fails on the first file with an error)
+        run: find public src inc -name '*.php' -print0 | xargs -0 -n1 -P4 php -l >/dev/null
