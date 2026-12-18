@@ -159,18 +159,26 @@ class Invoice
 
         $params = $this->invoiceParams($post, $userId);
         $params['order_id'] = $invoiceId;
-        $stmt->execute($params);
 
-        $this->deleteInvoiceItems($invoiceId);
-        $this->saveInvoiceItems($invoiceId, $post);
+        // One transaction: a rejected value must not leave the invoice without its lines.
+        $this->db->beginTransaction();
+        try {
+            $stmt->execute($params);
+            $this->deleteInvoiceItems($invoiceId);
+            $this->saveInvoiceItems($invoiceId, $post);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
 
         return true;
     }
 
     public function deleteInvoice(int $invoiceId, int $userId): bool
     {
-        $this->deleteInvoiceItems($invoiceId);
-
+        // invoice_order_item rows go with the invoice (ON DELETE CASCADE); do
+        // not delete them first, that would skip the user_id check below.
         $stmt = $this->db->prepare('DELETE FROM invoice_order WHERE order_id = :id AND user_id = :uid');
         $stmt->execute(['id' => $invoiceId, 'uid' => $userId]);
 
@@ -217,6 +225,7 @@ class Invoice
         $prices = (array) ($post['price'] ?? []);
 
         $str = static fn ($value): string => is_scalar($value) ? trim((string) $value) : '';
+        $nonNegative = static fn (string $value): float => is_finite($f = (float) $value) ? max(0.0, $f) : 0.0; // "1e999" is INF
 
         $items = [];
         foreach (array_keys($codes + $names) as $i) {
@@ -227,8 +236,8 @@ class Invoice
             }
 
             $rawQty = $str($quantities[$i] ?? '');
-            $qty = $rawQty === '' ? 1.0 : max(0.0, (float) $rawQty);
-            $price = max(0.0, (float) $str($prices[$i] ?? ''));
+            $qty = $rawQty === '' ? 1.0 : $nonNegative($rawQty);
+            $price = $nonNegative($str($prices[$i] ?? ''));
 
             $items[] = [
                 'code' => $code,
@@ -245,7 +254,7 @@ class Invoice
     private function invoiceParams(array $post, int $userId): array
     {
         $subtotal = round(array_sum(array_column($this->lineItems($post), 'total')), 2);
-        $num = static fn ($value): float => is_scalar($value) ? max(0.0, (float) $value) : 0.0;
+        $num = static fn ($value): float => is_scalar($value) && is_finite($f = (float) $value) ? max(0.0, $f) : 0.0;
         $taxRate = $num($post['taxRate'] ?? 0);
         $taxAmount = round($subtotal * $taxRate / 100, 2);
         $total = round($subtotal + $taxAmount, 2);
@@ -279,9 +288,9 @@ class Invoice
         ];
     }
 
-    private function toDate(?string $value): string
+    private function toDate(mixed $value): string
     {
-        $timestamp = $value ? strtotime($value) : false;
+        $timestamp = is_string($value) && $value !== '' ? strtotime($value) : false;
 
         return $timestamp ? date('Y-m-d', $timestamp) : date('Y-m-d');
     }
