@@ -8,13 +8,27 @@ use App\Invoice;
 $invoice = new Invoice();
 $invoiceList = $invoice->getInvoiceList(current_user_id());
 
-$totals = ['Outstanding' => 0.0, 'Paid' => 0.0, 'Late' => 0.0];
-$counts = ['Outstanding' => 0, 'Paid' => 0, 'Late' => 0];
-foreach ($invoiceList as $row) {
-    $status = $row['status'];
-    if (isset($totals[$status])) {
-        $totals[$status] += (float) $row['order_total_after_tax'];
-        $counts[$status]++;
+// Status comes from the amounts and dates (Invoice::statusOf), not from the
+// stored column. Outstanding = everything still unpaid (open + late), counted
+// by what is left to pay; Paid = invoice totals that are settled.
+$today = date('Y-m-d');
+$totals = ['Outstanding' => 0.0, 'Late' => 0.0, 'Paid' => 0.0];
+$counts = ['Outstanding' => 0, 'Late' => 0, 'Paid' => 0];
+foreach ($invoiceList as $i => $row) {
+    $status = Invoice::statusOf($row, $today);
+    $invoiceList[$i]['derived_status'] = $status;
+
+    if ($status === Invoice::STATUS_PAID) {
+        $totals['Paid'] += (float) $row['order_total_after_tax'];
+        $counts['Paid']++;
+        continue;
+    }
+
+    $totals['Outstanding'] += (float) $row['order_total_amount_due'];
+    $counts['Outstanding']++;
+    if ($status === Invoice::STATUS_LATE) {
+        $totals['Late'] += (float) $row['order_total_amount_due'];
+        $counts['Late']++;
     }
 }
 
@@ -39,11 +53,11 @@ include __DIR__ . '/../inc/header.php';
     <section class="summary" aria-label="Totals by status">
         <div>
             <span class="label">Outstanding</span>
-            <span class="figure"><?php echo money($totals['Outstanding']); ?><small><?php echo $counts['Outstanding']; ?> open</small></span>
+            <span class="figure"><?php echo money($totals['Outstanding']); ?><small><?php echo $counts['Outstanding']; ?> unpaid</small></span>
         </div>
         <div>
             <span class="label">Late</span>
-            <span class="figure" style="color:var(--red)"><?php echo money($totals['Late']); ?><small><?php echo $counts['Late']; ?> overdue</small></span>
+            <span class="figure"<?php echo $counts['Late'] > 0 ? ' style="color:var(--red)"' : ''; ?>><?php echo money($totals['Late']); ?><small><?php echo $counts['Late']; ?> overdue</small></span>
         </div>
         <div>
             <span class="label">Paid</span>
@@ -73,7 +87,7 @@ include __DIR__ . '/../inc/header.php';
             <tbody>
             <?php foreach ($invoiceList as $row) {
                 $id = (int) $row['order_id'];
-                $statusClass = strtolower($row['status']);
+                $status = $row['derived_status'];
             ?>
                 <tr>
                     <td class="invoice-no">INV-<?php echo str_pad((string) $id, 4, '0', STR_PAD_LEFT); ?></td>
@@ -83,7 +97,7 @@ include __DIR__ . '/../inc/header.php';
                     </td>
                     <td class="muted"><?php echo e(date('j M Y', strtotime($row['billing_Date']))); ?></td>
                     <td class="muted"><?php echo e(date('j M Y', strtotime($row['due_date']))); ?></td>
-                    <td><span class="pill <?php echo e($statusClass); ?>"><?php echo e($row['status']); ?></span></td>
+                    <td><span class="pill <?php echo e(strtolower($status)); ?>"><?php echo e($status); ?></span></td>
                     <td class="num"><?php echo money($row['order_total_after_tax']); ?></td>
                     <td>
                         <div class="actions">

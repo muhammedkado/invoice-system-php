@@ -9,7 +9,40 @@ use PDOException;
 
 class Invoice
 {
+    public const STATUS_PAID = 'Paid';
+    public const STATUS_LATE = 'Late';
+    public const STATUS_OPEN = 'Open';
+
     private PDO $db;
+
+    /**
+     * Status is derived from the numbers and the dates, never typed in:
+     * Paid when nothing is left to pay, Late when money is still owed after
+     * the due date, otherwise Open. Computed on every render so an invoice
+     * turns Late on its own once the due date passes. An empty invoice
+     * (no total, nothing paid) counts as Open, same as public/js/invoice.js.
+     *
+     * @param array{order_total_amount_due?:mixed,order_total_after_tax?:mixed,order_amount_paid?:mixed,due_date?:mixed} $row
+     */
+    public static function statusOf(array $row, ?string $today = null): string
+    {
+        $due = round((float) ($row['order_total_amount_due'] ?? 0), 2);
+        $total = (float) ($row['order_total_after_tax'] ?? 0);
+        $paid = (float) ($row['order_amount_paid'] ?? 0);
+
+        if ($due <= 0 && ($total > 0 || $paid > 0)) {
+            return self::STATUS_PAID;
+        }
+
+        if ($due <= 0) {
+            return self::STATUS_OPEN;
+        }
+
+        $today ??= date('Y-m-d');
+        $dueDate = substr((string) ($row['due_date'] ?? ''), 0, 10); // Y-m-d compares as a string
+
+        return ($dueDate !== '' && $dueDate < $today) ? self::STATUS_LATE : self::STATUS_OPEN;
+    }
 
     public function __construct()
     {
@@ -152,51 +185,97 @@ class Invoice
 
     private function saveInvoiceItems(int $invoiceId, array $post): void
     {
-        $codes = $post['productCode'] ?? [];
-        $names = $post['productName'] ?? [];
-        $quantities = $post['quantity'] ?? [];
-        $prices = $post['price'] ?? [];
-        $totals = $post['total'] ?? [];
-
         $stmt = $this->db->prepare('
             INSERT INTO invoice_order_item (order_id, item_code, item_name, order_item_quantity, order_item_price, order_item_final_amount)
             VALUES (:order_id, :code, :name, :qty, :price, :total)
         ');
 
-        for ($i = 0; $i < count($codes); $i++) {
-            if (($codes[$i] ?? '') === '' && ($names[$i] ?? '') === '') {
-                continue;
-            }
-
+        foreach ($this->lineItems($post) as $item) {
             $stmt->execute([
                 'order_id' => $invoiceId,
-                'code' => (string) ($codes[$i] ?? ''),
-                'name' => (string) ($names[$i] ?? ''),
-                'qty' => (float) ($quantities[$i] ?? 0),
-                'price' => (float) ($prices[$i] ?? 0),
-                'total' => (float) ($totals[$i] ?? 0),
+                'code' => $item['code'],
+                'name' => $item['name'],
+                'qty' => $item['qty'],
+                'price' => $item['price'],
+                'total' => $item['total'],
             ]);
         }
     }
 
+    /**
+     * Line items with their totals recomputed from quantity x price. The
+     * browser shows the same numbers live, but the posted totals are never
+     * trusted. Same rule as public/js/invoice.js: an empty quantity means 1.
+     *
+     * @return list<array{code:string,name:string,qty:float,price:float,total:float}>
+     */
+    private function lineItems(array $post): array
+    {
+        $codes = (array) ($post['productCode'] ?? []);
+        $names = (array) ($post['productName'] ?? []);
+        $quantities = (array) ($post['quantity'] ?? []);
+        $prices = (array) ($post['price'] ?? []);
+
+        $str = static fn ($value): string => is_scalar($value) ? trim((string) $value) : '';
+
+        $items = [];
+        foreach (array_keys($codes + $names) as $i) {
+            $code = $str($codes[$i] ?? '');
+            $name = $str($names[$i] ?? '');
+            if ($code === '' && $name === '') {
+                continue;
+            }
+
+            $rawQty = $str($quantities[$i] ?? '');
+            $qty = $rawQty === '' ? 1.0 : max(0.0, (float) $rawQty);
+            $price = max(0.0, (float) $str($prices[$i] ?? ''));
+
+            $items[] = [
+                'code' => $code,
+                'name' => $name,
+                'qty' => $qty,
+                'price' => $price,
+                'total' => round($qty * $price, 2),
+            ];
+        }
+
+        return $items;
+    }
+
     private function invoiceParams(array $post, int $userId): array
     {
+        $subtotal = round(array_sum(array_column($this->lineItems($post), 'total')), 2);
+        $num = static fn ($value): float => is_scalar($value) ? max(0.0, (float) $value) : 0.0;
+        $taxRate = $num($post['taxRate'] ?? 0);
+        $taxAmount = round($subtotal * $taxRate / 100, 2);
+        $total = round($subtotal + $taxAmount, 2);
+        $paid = round($num($post['amountPaid'] ?? 0), 2);
+        $due = round($total - $paid, 2);
+        $dueDate = $this->toDate($post['due_date'] ?? null);
+
         return [
             'user_id' => $userId,
             'name' => (string) ($post['companyName'] ?? ''),
             'address' => (string) ($post['address'] ?? ''),
-            'subtotal' => (float) ($post['subTotal'] ?? 0),
-            'tax_amount' => (float) ($post['taxAmount'] ?? 0),
-            'tax_rate' => (string) ($post['taxRate'] ?? '0'),
-            'total' => (float) ($post['totalAftertax'] ?? 0),
-            'paid' => (float) ($post['amountPaid'] ?? 0),
-            'due' => (float) ($post['amountDue'] ?? 0),
+            'subtotal' => $subtotal,
+            'tax_amount' => $taxAmount,
+            'tax_rate' => (string) $taxRate,
+            'total' => $total,
+            'paid' => $paid,
+            'due' => $due,
             'notes' => (string) ($post['notes'] ?? ''),
             'payment_info' => '',
             'billing_date' => $this->toDate($post['billing_Date'] ?? null),
-            'due_date' => $this->toDate($post['due_date'] ?? null),
+            'due_date' => $dueDate,
             'email' => trim((string) ($post['email'] ?? '')),
-            'status' => (string) ($post['status'] ?? 'Outstanding'),
+            // Stored as a snapshot for anything reading the table directly;
+            // the UI always re-derives it with statusOf().
+            'status' => self::statusOf([
+                'order_total_amount_due' => $due,
+                'order_total_after_tax' => $total,
+                'order_amount_paid' => $paid,
+                'due_date' => $dueDate,
+            ]),
         ];
     }
 

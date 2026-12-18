@@ -267,7 +267,7 @@ input[type="number"] { text-align: right; }
 .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
 .pill.paid { background: var(--green-soft); color: var(--green-ink); }
-.pill.outstanding { background: var(--amber-soft); color: var(--amber); }
+.pill.open, .pill.outstanding { background: var(--amber-soft); color: var(--amber); }
 .pill.late { background: var(--red-soft); color: var(--red); }
 
 /* ---------- summary strip ---------- */
