@@ -4,15 +4,26 @@
     "type": "project",
     "license": "MIT",
     "require": {
-        "php": ">=8.1",
+        "php": ">=8.2",
         "ext-pdo": "*",
         "ext-mysqli": "*",
-        "tecnickcom/tcpdf": "^6.6",
-        "phpmailer/phpmailer": "^6.9"
+        "tecnickcom/tcpdf": "^7.0",
+        "phpmailer/phpmailer": "^7.4"
     },
     "autoload": {
         "psr-4": {
             "App\\": "src/"
         }
+    },
+    "scripts": {
+        "tc-lib-pdf-fonts": [
+            "[ ! -d vendor/tecnickcom/tc-lib-pdf-font ] || [ -d vendor/tecnickcom/tc-lib-pdf-font/target/fonts/dejavu ] || make -C vendor/tecnickcom/tc-lib-pdf-font deps fonts"
+        ],
+        "post-install-cmd": [
+            "@tc-lib-pdf-fonts"
+        ],
+        "post-update-cmd": [
+            "@tc-lib-pdf-fonts"
+        ]
     }
 }
