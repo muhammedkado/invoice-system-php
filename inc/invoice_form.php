@@ -8,7 +8,7 @@
 $v = $invoiceValues ?? [];
 $items = $invoiceItems ?? [];
 $isEdit = $mode === 'edit';
-$number = $isEdit ? 'INV-' . str_pad((string) $v['order_id'], 4, '0', STR_PAD_LEFT) : 'New invoice';
+$number = $isEdit ? 'INV-' . str_pad((string) $v['order_id'], 4, '0', STR_PAD_LEFT) : '';
 $val = fn (string $key, $default = '') => e((string) ($v[$key] ?? $default));
 // Computed money values: always two decimals ("0.00"), never user-editable.
 $fixed = fn ($value) => number_format((float) ($value ?? 0), 2, '.', '');
@@ -23,7 +23,9 @@ $status = $isEdit ? App\Invoice::statusOf($v) : App\Invoice::STATUS_OPEN;
     <section class="sheet" aria-label="Invoice">
         <div class="sheet-title">
             <h1><?php echo $isEdit ? 'Invoice' : 'New invoice'; ?></h1>
-            <span class="invoice-no"><?php echo e($number); ?></span>
+            <?php if ($number !== '') { ?>
+                <span class="invoice-no"><?php echo e($number); ?></span>
+            <?php } ?>
         </div>
 
         <div class="sheet-head">
