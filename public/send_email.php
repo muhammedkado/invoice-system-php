@@ -18,7 +18,7 @@ $subject = $invoiceValues ? sprintf('Invoice %s from %s', $number, $_SESSION['us
 $bodyText = $invoiceValues
     ? sprintf("Hi %s,\n\nInvoice %s for $%s is currently %s. The PDF is attached.\n\nThank you,\n%s",
         $invoiceValues['order_receiver_name'], $number, number_format((float) $invoiceValues['order_total_after_tax'], 2),
-        strtolower($invoiceValues['status']), $_SESSION['user_name'] ?? '')
+        strtolower(Invoice::statusOf($invoiceValues)), $_SESSION['user_name'] ?? '')
     : '';
 
 $result = null;

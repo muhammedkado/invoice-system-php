@@ -17,7 +17,11 @@ if (is_file($configFile)) {
         'MAIL_ENABLED', 'APP_URL',
     ] as $key) {
         if (! defined($key)) {
-            define($key, getenv($key) ?: '');
+            // MAIL_ENABLED is a switch: the pool file sets the string "false",
+            // which is truthy in PHP, so parse it instead of casting it.
+            define($key, $key === 'MAIL_ENABLED'
+                ? filter_var(getenv($key), FILTER_VALIDATE_BOOLEAN)
+                : (getenv($key) ?: ''));
         }
     }
 }

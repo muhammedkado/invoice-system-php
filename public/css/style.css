@@ -6,7 +6,7 @@
   --sheet: #ffffff;
   --ink: #1b2431;
   --ink-2: #4a5665;
-  --ink-3: #7b8794;
+  --ink-3: #5f6b7a; /* 5.43:1 on white, 4.96:1 on --paper (was #7b8794, 3.66:1) */
   --line: #d9dfe5;
   --line-strong: #b9c2cc;
   --green: #1f6f5f;
@@ -122,6 +122,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 .topbar-user form { margin: 0; }
 
+/* Desktop shows the text; below 640px only the icon (the button keeps aria-label). */
+.signout svg { display: none; width: 18px; height: 18px; }
+
 /* ---------- page frame ---------- */
 
 .page {
@@ -226,6 +229,20 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 
 input:focus, select:focus, textarea:focus { border-color: var(--focus); }
 
+/* Computed values (line totals, subtotal, tax, total, amount due): shown,
+   submitted for reference, but read-only and styled as text, not fields. */
+input.computed,
+input.computed:focus {
+  border-color: transparent;
+  background: transparent;
+  text-align: right;
+  padding-left: 4px;
+  padding-right: 0;
+  cursor: default;
+}
+
+.input-money.is-computed > span { border-color: transparent; background: transparent; padding: 0 2px 0 0; }
+
 textarea { resize: vertical; }
 
 input[type="number"] { text-align: right; }
@@ -267,7 +284,7 @@ input[type="number"] { text-align: right; }
 .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
 .pill.paid { background: var(--green-soft); color: var(--green-ink); }
-.pill.outstanding { background: var(--amber-soft); color: var(--amber); }
+.pill.open, .pill.outstanding { background: var(--amber-soft); color: var(--amber); }
 .pill.late { background: var(--red-soft); color: var(--red); }
 
 /* ---------- summary strip ---------- */
@@ -296,6 +313,9 @@ input[type="number"] { text-align: right; }
   border: 1px solid var(--line);
   border-radius: var(--sheet-radius);
   overflow-x: auto;
+  /* Contain the absolutely positioned .sr-only "Actions" header: without
+     this it escapes the scroll box and widens the whole page on mobile. */
+  position: relative;
 }
 
 .ledger { width: 100%; border-collapse: collapse; }
@@ -319,6 +339,7 @@ input[type="number"] { text-align: right; }
 .ledger .actions { display: flex; gap: 2px; justify-content: flex-end; }
 .ledger .actions form { margin: 0; }
 .ledger .invoice-no { color: var(--ink-3); font-size: 0.9rem; }
+.ledger .invoice-no, .ledger .date { white-space: nowrap; }
 .ledger .customer { font-weight: 600; }
 
 .empty {
@@ -369,6 +390,11 @@ input[type="number"] { text-align: right; }
 
 .party-fields { display: grid; gap: 12px; }
 
+fieldset.party-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.party-fields legend { padding: 0; float: left; width: 100%; }
+
+.status-value { min-height: 42px; display: flex; align-items: center; }
+
 .meta-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -390,10 +416,13 @@ input[type="number"] { text-align: right; }
 }
 
 .items td { padding: 8px 8px 0 8px; vertical-align: middle; }
-.items td:first-child, .items th:first-child { padding-left: 0; width: 28px; }
+.items td:first-child, .items th:first-child { padding-left: 0; width: 32px; }
 .items td:last-child, .items th:last-child { padding-right: 0; }
 .items th.num, .items td.num { text-align: right; }
-.items input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--green); }
+.items input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--green); display: block; }
+
+/* 16px box inside a 24x24 hit area */
+.items label.check { display: inline-block; padding: 4px; margin-left: -4px; cursor: pointer; line-height: 0; }
 
 .items-actions { display: flex; gap: 8px; margin-top: 14px; }
 
@@ -425,7 +454,8 @@ input[type="number"] { text-align: right; }
 .totals .row.grand { border-top: 1px solid var(--line); padding-top: 14px; }
 .totals .row.grand label { color: var(--ink); font-weight: 600; }
 .totals .row.grand input { font-weight: 600; }
-.totals .row.due input { color: var(--red); font-weight: 600; }
+.totals .row.due input { font-weight: 600; }
+.totals .row.due.is-overdue input { color: var(--red); }
 
 .totals .hint { font-size: 0.82rem; color: var(--ink-3); margin: 0; }
 
@@ -509,6 +539,19 @@ input[type="number"] { text-align: right; }
   .meta-grid { grid-template-columns: 1fr 1fr; }
   .topbar-inner { gap: 14px; }
   .topbar-user span.name { display: none; }
+}
+
+@media (max-width: 640px) {
+  /* Nothing in the top bar may push the page wider than the screen. */
+  .topbar-inner { padding: 0 12px; gap: 10px; }
+  .brand { white-space: nowrap; font-size: 18px; flex-shrink: 0; gap: 8px; }
+  .nav { margin-left: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { white-space: nowrap; flex-shrink: 0; }
+  .topbar-user { flex-shrink: 0; gap: 0; }
+  .topbar-user span.name, .signout .signout-text { display: none; }
+  .signout { padding: 7px; }
+  .signout svg { display: block; }
 }
 
 @media (max-width: 560px) {

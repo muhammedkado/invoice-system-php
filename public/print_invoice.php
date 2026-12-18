@@ -54,7 +54,7 @@ $html = '<table width="100%" border="1" cellpadding="1" cellspacing="0">
 	Invoice No : ' . (int) $invoiceValues['order_id'] . '<br /><br />
 	Billing Date : ' . $esc($invoiceValues['billing_Date']) . '<br />
 	Due Date : ' . $esc($invoiceValues['due_date']) . '<br /><br />
-	Status : ' . $esc($invoiceValues['status']) . '<br />
+	Status : ' . $esc(Invoice::statusOf($invoiceValues)) . '<br />
 	</td>
 	</tr>
 	</table>
