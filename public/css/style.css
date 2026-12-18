@@ -6,7 +6,7 @@
   --sheet: #ffffff;
   --ink: #1b2431;
   --ink-2: #4a5665;
-  --ink-3: #7b8794;
+  --ink-3: #5f6b7a; /* 5.43:1 on white, 4.96:1 on --paper (was #7b8794, 3.66:1) */
   --line: #d9dfe5;
   --line-strong: #b9c2cc;
   --green: #1f6f5f;
