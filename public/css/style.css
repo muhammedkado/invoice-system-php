@@ -122,6 +122,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 .topbar-user form { margin: 0; }
 
+/* Desktop shows the text; below 640px only the icon (the button keeps aria-label). */
+.signout svg { display: none; width: 18px; height: 18px; }
+
 /* ---------- page frame ---------- */
 
 .page {
@@ -310,6 +313,9 @@ input[type="number"] { text-align: right; }
   border: 1px solid var(--line);
   border-radius: var(--sheet-radius);
   overflow-x: auto;
+  /* Contain the absolutely positioned .sr-only "Actions" header: without
+     this it escapes the scroll box and widens the whole page on mobile. */
+  position: relative;
 }
 
 .ledger { width: 100%; border-collapse: collapse; }
@@ -333,6 +339,7 @@ input[type="number"] { text-align: right; }
 .ledger .actions { display: flex; gap: 2px; justify-content: flex-end; }
 .ledger .actions form { margin: 0; }
 .ledger .invoice-no { color: var(--ink-3); font-size: 0.9rem; }
+.ledger .invoice-no, .ledger .date { white-space: nowrap; }
 .ledger .customer { font-weight: 600; }
 
 .empty {
@@ -532,6 +539,19 @@ fieldset.party-fields legend { padding: 0; float: left; width: 100%; }
   .meta-grid { grid-template-columns: 1fr 1fr; }
   .topbar-inner { gap: 14px; }
   .topbar-user span.name { display: none; }
+}
+
+@media (max-width: 640px) {
+  /* Nothing in the top bar may push the page wider than the screen. */
+  .topbar-inner { padding: 0 12px; gap: 10px; }
+  .brand { white-space: nowrap; font-size: 18px; flex-shrink: 0; gap: 8px; }
+  .nav { margin-left: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { white-space: nowrap; flex-shrink: 0; }
+  .topbar-user { flex-shrink: 0; gap: 0; }
+  .topbar-user span.name, .signout .signout-text { display: none; }
+  .signout { padding: 7px; }
+  .signout svg { display: block; }
 }
 
 @media (max-width: 560px) {

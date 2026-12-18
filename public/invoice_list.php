@@ -95,8 +95,8 @@ include __DIR__ . '/../inc/header.php';
                         <div class="customer"><?php echo e($row['order_receiver_name']); ?></div>
                         <div class="muted"><?php echo e($row['email']); ?></div>
                     </td>
-                    <td class="muted"><?php echo e(date('j M Y', strtotime($row['billing_Date']))); ?></td>
-                    <td class="muted"><?php echo e(date('j M Y', strtotime($row['due_date']))); ?></td>
+                    <td class="muted date"><?php echo e(date('j M Y', strtotime($row['billing_Date']))); ?></td>
+                    <td class="muted date"><?php echo e(date('j M Y', strtotime($row['due_date']))); ?></td>
                     <td><span class="pill <?php echo e(strtolower($status)); ?>"><?php echo e($status); ?></span></td>
                     <td class="num"><?php echo money($row['order_total_after_tax']); ?></td>
                     <td>
